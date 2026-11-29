@@ -14,9 +14,11 @@ import {
   useGetStudentAttempt,
   useGradeManually,
 } from "@/hooks/queryHooks/useAssessment";
+import { useGetQuestion } from "@/hooks/queryHooks/useQuestionBank";
 import { cn } from "@/lib/utils";
 import type {
   GradingStatus,
+  OptionData,
   StudentAttemptAnswer,
   TeacherAttemptStatus,
 } from "@/types/question";
@@ -63,7 +65,33 @@ const gradingBadge = (s: GradingStatus): { label: string; cls: string } => {
   }
 };
 
-const renderStudentAnswer = (a: StudentAttemptAnswer) => {
+const parseSelectedIds = (a: StudentAttemptAnswer): number[] => {
+  const ids: number[] = [];
+  if (a.selectedOptionId !== null && a.selectedOptionId !== undefined) {
+    ids.push(a.selectedOptionId);
+  }
+  if (a.answerData) {
+    try {
+      const parsed = JSON.parse(a.answerData) as {
+        selectedOptionId?: number | null;
+        selectedOptionIds?: number[];
+      };
+      if (Array.isArray(parsed.selectedOptionIds)) {
+        ids.push(...parsed.selectedOptionIds);
+      } else if (parsed.selectedOptionId != null) {
+        ids.push(parsed.selectedOptionId);
+      }
+    } catch {
+      // not JSON - ignore
+    }
+  }
+  return Array.from(new Set(ids));
+};
+
+const renderStudentAnswer = (
+  a: StudentAttemptAnswer,
+  options: OptionData[] | undefined,
+) => {
   if (a.answerText && a.answerText.trim().length > 0) {
     return (
       <div className="whitespace-pre-wrap text-sm text-[var(--color-text-default)]">
@@ -71,12 +99,32 @@ const renderStudentAnswer = (a: StudentAttemptAnswer) => {
       </div>
     );
   }
-  if (a.selectedOptionId !== null && a.selectedOptionId !== undefined) {
-    return (
-      <div className="text-sm text-[var(--color-text-default)]">
-        Selected option ID: {a.selectedOptionId}
-      </div>
-    );
+  const selectedIds = parseSelectedIds(a);
+  if (selectedIds.length > 0) {
+    const selected = selectedIds.map((id) => {
+      const idx = options?.findIndex((o) => o.id === id) ?? -1;
+      return idx >= 0 && options ? { opt: options[idx], idx } : null;
+    });
+    if (selected.every(Boolean)) {
+      return (
+        <div className="space-y-1 text-sm text-[var(--color-text-default)]">
+          {selected.map((s) => (
+            <div key={s!.idx}>
+              {s!.opt.optionLabel || String.fromCharCode(65 + s!.idx)}.{" "}
+              {s!.opt.optionText}
+            </div>
+          ))}
+        </div>
+      );
+    }
+    // Options still loading or unmatched - avoid flashing raw JSON for choice answers.
+    if (!options) {
+      return (
+        <div className="text-sm italic text-[var(--color-text-muted)]">
+          Loading…
+        </div>
+      );
+    }
   }
   if (a.answerData && a.answerData.length > 0) {
     return (
@@ -115,6 +163,19 @@ const AnswerCard = ({
   const [feedback, setFeedback] = useState<string>(answer.feedback ?? "");
 
   const grade = useGradeManually(assessmentId, studentAssessmentId);
+
+  const hasChoiceAnswer = parseSelectedIds(answer).length > 0;
+  const { data: questionRes, isError: questionFailed } = useGetQuestion(
+    hasChoiceAnswer ? answer.questionId : 0,
+  );
+  const options = questionFailed
+    ? []
+    : (questionRes?.data?.options ??
+      (
+        questionRes?.data?.typeSpecificData as
+          | { options?: OptionData[] }
+          | undefined
+      )?.options);
 
   const needsManual =
     answer.gradingStatus === "REVIEW_REQUIRED" ||
@@ -199,7 +260,7 @@ const AnswerCard = ({
         <div className="mb-1 text-xs font-medium text-[var(--color-text-muted)]">
           Student response
         </div>
-        {renderStudentAnswer(answer)}
+        {renderStudentAnswer(answer, options)}
       </div>
 
       {needsManual && canManage && (
