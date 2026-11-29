@@ -266,6 +266,51 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
     [baseUrl, canManage, canManageParam],
   );
 
+  // ─── Export ────────────────────────────────────────────────────────────────
+
+  const handleExport = () => {
+    if (!activeTest || results.length === 0) {
+      toast({ title: "No results to export", type: "error" });
+      return;
+    }
+    // Quote every cell, and prefix formula-like text so spreadsheets don't execute it.
+    const cell = (v: string | number | null | undefined) => {
+      let s = v === null || v === undefined ? "" : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const header = [
+      "Student Name",
+      "Admission Number",
+      "Score",
+      "Total Marks",
+      "Percentage",
+      "Status",
+      "Submitted",
+    ];
+    const rows = results.map((r) => [
+      r.studentName,
+      r.admissionNumber,
+      r.score,
+      r.totalMarks,
+      r.percentage !== null ? r.percentage.toFixed(1) : "",
+      r.status,
+      r.submissionTime ? new Date(r.submissionTime).toLocaleString() : "",
+    ]);
+    const csv = [header, ...rows].map((row) => row.map(cell).join(",")).join("\r\n");
+    // BOM so Excel reads UTF-8 names correctly.
+    const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${activeTest.name.replace(/[^\w\-]+/g, "_")}_results.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast({ title: "Results exported", type: "success" });
+  };
+
   return (
     <div className="px-4 py-5 md:px-6 md:py-6">
       <PageHeader
@@ -303,11 +348,8 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
 
         <Button
           size="sm"
-          // onClick={() =>
-          //   toast.info("Export results", {
-          //     description: "Mock export — no file emitted.",
-          //   })
-          // }
+          onClick={handleExport}
+          disabled={!activeTest || results.length === 0}
         >
           <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
           Export Result

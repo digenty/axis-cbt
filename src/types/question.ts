@@ -19,6 +19,7 @@ export type DifficultyLevel = "EASY" | "MEDIUM" | "HARD" | "";
 // ─── Shared sub-shapes ────────────────────────────────────────────────────────
 
 export interface OptionData {
+  id?: number;
   optionText: string;
   optionHtml?: string;
   optionLabel: string;
