@@ -39,6 +39,7 @@ import {
   useGetAssessments,
   useGetAssessmentResults,
   useGetAssessmentStats,
+  useGrantRetake,
 } from "@/hooks/queryHooks/useAssessment";
 import type {
   AssessmentStudentResult,
@@ -124,6 +125,8 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
     () => subjectTests.find((t) => t.id === activeTestId),
     [subjectTests, activeTestId],
   );
+
+  const grantRetake = useGrantRetake(activeTestId ?? 0);
 
   const { data: resultsRes, isLoading: resultsLoading } =
     useGetAssessmentResults(activeTestId ?? 0);
@@ -246,12 +249,24 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
                 </DropdownMenuItem>
                 {canManage && (
                   <DropdownMenuItem
+                    disabled={grantRetake.isPending}
                     onClick={() =>
-                      toast({
-                        title: "Retake request",
-                        description: "Mock — no email sent.",
-                        type: "info",
-                      })
+                      grantRetake.mutate(
+                        { assessmentId: activeTestId ?? 0, studentId: a.studentId },
+                        {
+                          onSuccess: () =>
+                            toast({
+                              title: `Retake granted for ${a.studentName}`,
+                              type: "success",
+                            }),
+                          onError: (err) => {
+                            const msg =
+                              (err as { message?: string } | undefined)
+                                ?.message ?? "Failed to grant retake";
+                            toast({ title: msg, type: "error" });
+                          },
+                        },
+                      )
                     }
                   >
                     Request Retake
@@ -263,7 +278,7 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
         },
       },
     ],
-    [baseUrl, canManage, canManageParam],
+    [baseUrl, canManage, canManageParam, activeTestId, grantRetake],
   );
 
   // ─── Export ────────────────────────────────────────────────────────────────
