@@ -624,6 +624,22 @@ export interface GradeManuallyPayload {
   feedback: string;
 }
 
+export interface GrantRetakePayload {
+  assessmentId: number;
+  studentId: number;
+  reason?: string;
+}
+
+export interface GrantRetakeResponse {
+  message: string;
+  status: string;
+  data?: {
+    studentAssessmentId: number;
+    attemptNumber: number;
+    attemptStatus: "NOT_STARTED";
+  };
+}
+
 // ─── Enrollment ───────────────────────────────────────────────────────────────
 
 export interface AssessmentEnrollment {
