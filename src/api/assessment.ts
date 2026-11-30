@@ -11,6 +11,8 @@ import type {
   CreateAssessmentPayload,
   CreateSectionPayload,
   GradeManuallyPayload,
+  GrantRetakePayload,
+  GrantRetakeResponse,
   SectionResponse,
   SectionsResponse,
   TeacherStudentAttemptResponse,
@@ -295,6 +297,23 @@ export const getAssessmentPasscodes = async (
   try {
     const { data } = await api.get(
       `/api/cbt/assessments/${assessmentId}/passcodes`,
+    );
+    return data;
+  } catch (error: unknown) {
+    if (isAxiosError(error)) throw error.response?.data;
+    throw error;
+  }
+};
+
+export const grantRetake = async ({
+  assessmentId,
+  studentId,
+  reason,
+}: GrantRetakePayload): Promise<GrantRetakeResponse> => {
+  try {
+    const { data } = await api.post(
+      `/api/cbt/assessments/${assessmentId}/students/${studentId}/retake`,
+      { reason },
     );
     return data;
   } catch (error: unknown) {
