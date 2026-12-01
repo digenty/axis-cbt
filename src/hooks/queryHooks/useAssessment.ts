@@ -14,6 +14,7 @@ import {
   getAssessments,
   getStudentAttempt,
   gradeManually,
+  grantRetake,
   publishAssessment,
   removeQuestionFromSection,
   updateAssessment,
@@ -23,6 +24,7 @@ import type {
   CreateAssessmentPayload,
   CreateSectionPayload,
   GradeManuallyPayload,
+  GrantRetakePayload,
   UpdateAssessmentPayload,
   UpdateSectionPayload,
 } from "@/types/question";
@@ -239,6 +241,20 @@ export const useGradeManually = (
           queryKey: assessmentKeys.studentAttempt(studentAssessmentId),
         });
       }
+    },
+  });
+};
+
+export const useGrantRetake = (assessmentId: number) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: GrantRetakePayload) => grantRetake(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: assessmentKeys.results(assessmentId) });
+      qc.invalidateQueries({ queryKey: assessmentKeys.stats(assessmentId) });
+      qc.invalidateQueries({
+        queryKey: assessmentKeys.enrollment(assessmentId),
+      });
     },
   });
 };

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { use, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,10 +46,21 @@ import type {
 import type { AttemptStatus as ApiAttemptStatus } from "@/types/student-api";
 import type { AttemptStatus as UiAttemptStatus } from "@/types/results";
 import { IconBadge } from "../common/IconBadge";
+import { StudentNameCell } from "./AttemptHistory";
+import { AllowRetakeDialog } from "./AllowRetakeDialog";
+import { RetakePasscodeModal } from "./RetakePasscodeModal";
+import type { GrantRetakeResult } from "@/types/question";
 
 interface ResultsViewProps {
   params: Promise<{ classId: string; subjectId: string }>;
 }
+
+const RETAKE_ELIGIBLE: StudentResultStatus[] = [
+  "COMPLETED",
+  "PENDING",
+  "TIMED_OUT",
+  "ABSENT",
+];
 
 const apiResultStatusToUi = (
   s: StudentResultStatus | ApiAttemptStatus,
@@ -160,6 +170,15 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
   const { data: statsRes } = useGetAssessmentStats(activeTestId ?? 0);
   const apiStats = statsRes?.data;
 
+  const [retakeTarget, setRetakeTarget] =
+    useState<AssessmentStudentResult | null>(null);
+  const [retakeOpen, setRetakeOpen] = useState(false);
+  const [granted, setGranted] = useState<{
+    result: GrantRetakeResult;
+    studentName: string;
+  } | null>(null);
+  const [passcodeOpen, setPasscodeOpen] = useState(false);
+
   const baseUrl = `/classes/${classIdStr}/subjects/${subjectIdStr}`;
 
   const columns = useMemo<ColumnDef<AssessmentStudentResult>[]>(
@@ -167,21 +186,13 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
       {
         id: "studentName",
         header: "Student Name",
-        cell: ({ row }) => {
-          const a = row.original;
-          return (
-            <span className="flex items-center gap-2">
-              <Avatar className="h-7 w-7">
-                <AvatarFallback className="bg-[var(--color-bg-muted)] text-[10px] text-[var(--color-text-subtle)]">
-                  {(a.studentName || "?")[0]}
-                </AvatarFallback>
-              </Avatar>
-              <span className="text-[var(--color-text-default)]">
-                {a.studentName}
-              </span>
-            </span>
-          );
-        },
+        cell: ({ row }) => (
+          <StudentNameCell
+            result={row.original}
+            baseUrl={baseUrl}
+            canManageParam={canManageParam}
+          />
+        ),
       },
       {
         id: "score",
@@ -244,17 +255,12 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
                     {canManage ? "Open / Grade" : "Open"}
                   </Link>
                 </DropdownMenuItem>
-                {canManage && (
-                  <DropdownMenuItem
-                    onClick={() =>
-                      toast({
-                        title: "Retake request",
-                        description: "Mock — no email sent.",
-                        type: "info",
-                      })
-                    }
-                  >
-                    Request Retake
+                {canManage && RETAKE_ELIGIBLE.includes(a.status) && (
+                  <DropdownMenuItem onClick={() => {
+                      setRetakeTarget(a);
+                      setRetakeOpen(true);
+                    }}>
+                    Allow retake
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -434,6 +440,27 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
           />
         )}
       </div>
+
+      <AllowRetakeDialog
+        open={retakeOpen}
+        setOpen={setRetakeOpen}
+        assessmentId={activeTestId ?? 0}
+        assessmentEndDateTime={activeTest?.endDateTime}
+        student={retakeTarget}
+        onGranted={(result, studentName) => {
+          setGranted({ result, studentName });
+          setPasscodeOpen(true);
+        }}
+      />
+      <RetakePasscodeModal
+        open={passcodeOpen}
+        setOpen={(o) => {
+          setPasscodeOpen(o);
+          if (!o) setGranted(null);
+        }}
+        studentName={granted?.studentName ?? ""}
+        result={granted?.result ?? null}
+      />
     </div>
   );
 };
