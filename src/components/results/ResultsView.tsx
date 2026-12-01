@@ -38,6 +38,7 @@ import {
   useGetAssessments,
   useGetAssessmentResults,
   useGetAssessmentStats,
+  useGrantRetake,
 } from "@/hooks/queryHooks/useAssessment";
 import type {
   AssessmentStudentResult,
@@ -134,6 +135,8 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
     () => subjectTests.find((t) => t.id === activeTestId),
     [subjectTests, activeTestId],
   );
+
+  const grantRetake = useGrantRetake(activeTestId ?? 0);
 
   const { data: resultsRes, isLoading: resultsLoading } =
     useGetAssessmentResults(activeTestId ?? 0);
@@ -269,7 +272,7 @@ export const ResultsView = ({ params }: ResultsViewProps) => {
         },
       },
     ],
-    [baseUrl, canManage, canManageParam],
+    [baseUrl, canManage, canManageParam, activeTestId, grantRetake],
   );
 
   // ─── Export ────────────────────────────────────────────────────────────────

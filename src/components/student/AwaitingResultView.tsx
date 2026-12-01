@@ -16,6 +16,7 @@ interface AwaitingResultViewProps {
   assessmentId: number;
   awaitingManualGrading?: boolean;
   ungradedQuestionCount?: number;
+  scoreHidden?: boolean;
 }
 
 const apiStatusToUi = (
@@ -32,6 +33,7 @@ export const AwaitingResultView = ({
   assessmentId,
   awaitingManualGrading = false,
   ungradedQuestionCount = 0,
+  scoreHidden = false,
 }: AwaitingResultViewProps) => {
   const {
     data: preview,
@@ -95,7 +97,9 @@ export const AwaitingResultView = ({
             Awaiting Result
           </h2>
           <p className="mt-2 max-w-sm text-center text-sm text-(--color-text-muted)">
-            {awaitingManualGrading
+            {scoreHidden
+              ? "Your answers have been submitted successfully. Your teacher will share your result with you."
+              : awaitingManualGrading
               ? `Your score will be available once your teacher has graded ${ungradedQuestionCount} question${ungradedQuestionCount !== 1 ? "s" : ""}.`
               : "Your answers have been submitted successfully. Your teacher is reviewing your answer for submitted tests"}
           </p>

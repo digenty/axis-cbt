@@ -951,11 +951,22 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
       )}
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--color-border-default)] bg-[var(--color-bg-default)] px-4 md:px-6">
         <h1 className="text-xl font-semibold text-[var(--color-text-default)]">
+      <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-default)] bg-[var(--color-bg-default)] px-4 shadow-sm md:px-6">
+        <h1 className="truncate text-base font-semibold text-[var(--color-text-default)] md:text-xl">
           {paper?.data?.assessmentName}
         </h1>
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-bg-state-soft)] px-3 py-1 text-sm font-medium text-[var(--color-text-default)]">
-            <Clock className="h-3.5 w-3.5" />
+        <div className="flex shrink-0 items-center gap-3">
+          <span
+            role="timer"
+            aria-label="Time remaining"
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-lg font-bold tabular-nums",
+              (secondsLeft ?? 0) <= 300
+                ? "animate-pulse bg-red-100 text-red-700"
+                : "bg-[var(--color-bg-state-soft)] text-[var(--color-text-default)]",
+            )}
+          >
+            <Clock className="h-5 w-5" />
             {String(minutes).padStart(2, "0")}:
             {String(seconds).padStart(2, "0")}
           </span>

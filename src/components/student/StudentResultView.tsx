@@ -65,12 +65,15 @@ export const StudentResultView = ({
     );
   }
 
-  if (result.score !== null) {
+  const scoreVisible = Boolean(p?.showResultsImmediately);
+
+  if (result.score !== null && scoreVisible) {
     return <ResultSummaryView result={result} />;
   }
 
   return (
     <AwaitingResultView
+      scoreHidden={result.score !== null && !scoreVisible}
       studentAssessmentId={studentAssessmentId}
       assessmentId={assessmentId}
       awaitingManualGrading={result.awaitingManualGrading}
