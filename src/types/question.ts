@@ -628,16 +628,25 @@ export interface GrantRetakePayload {
   assessmentId: number;
   studentId: number;
   reason?: string;
+  /** School-local `yyyy-MM-ddTHH:mm:ss`, no zone. */
+  endDateTime?: string;
+}
+
+export interface GrantRetakeResult {
+  studentAssessmentId: number;
+  assessmentId: number;
+  studentId: number;
+  attemptNumber: number;
+  attemptStatus: "NOT_STARTED";
+  availableUntil: string | null;
+  passcode: string;
 }
 
 export interface GrantRetakeResponse {
+  success: boolean;
+  code: number;
   message: string;
-  status: string;
-  data?: {
-    studentAssessmentId: number;
-    attemptNumber: number;
-    attemptStatus: "NOT_STARTED";
-  };
+  data: GrantRetakeResult;
 }
 
 // ─── Enrollment ───────────────────────────────────────────────────────────────
@@ -770,6 +779,22 @@ export interface AssessmentStudentResult {
   passed: boolean | null;
   submissionTime: string | null;
   timeSpentSeconds: number | null;
+  attemptNumber?: number;
+  retakeReason?: string | null;
+  previousAttempts?: PreviousAttempt[];
+}
+
+export interface PreviousAttempt {
+  studentAssessmentId: number;
+  attemptNumber: number;
+  status: StudentResultStatus;
+  score: number | null;
+  totalMarks: number;
+  percentage: number | null;
+  passed: boolean | null;
+  startTime: string | null;
+  submissionTime: string | null;
+  retakeReason: string | null;
 }
 
 export interface AssessmentResultsResponse {

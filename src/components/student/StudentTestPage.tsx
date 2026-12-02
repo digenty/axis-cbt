@@ -3,6 +3,7 @@
 import { use, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { TestInstructionsView } from "./TestInstructionsView";
+import { requestExamFullscreen } from "@/hooks/useExamLock";
 import { useGetAssessmentPreview } from "@/hooks/queryHooks/useStudentCBT";
 
 interface StudentTestPageProps {
@@ -30,7 +31,11 @@ export const StudentTestPage = ({ params }: StudentTestPageProps) => {
   return (
     <TestInstructionsView
       testId={testId}
-      onBegin={() => router.push(`/student/cbt/${testId}/progress`)}
+      onBegin={async () => {
+        // Must run inside this click so the browser allows fullscreen.
+        await requestExamFullscreen();
+        router.push(`/student/cbt/${testId}/progress`);
+      }}
     />
   );
 };

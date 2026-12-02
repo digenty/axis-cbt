@@ -158,3 +158,18 @@ export const submitAnswersBatch = async (
     return handleError(e);
   }
 };
+
+// Best-effort: never blocks the test if the backend can't record it.
+export const reportExamViolation = async (
+  studentAssessmentId: number,
+  payload: { type: string; count: number; occurredAt: string },
+): Promise<void> => {
+  try {
+    await studentApi.post(
+      `/api/cbt/assessments/attempts/${studentAssessmentId}/violations`,
+      payload,
+    );
+  } catch {
+    // ignore
+  }
+};
