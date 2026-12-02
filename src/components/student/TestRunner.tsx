@@ -39,6 +39,10 @@ import { clearStudentSession } from "@/lib/auth-session";
 import { useLoggedInStudent } from "@/hooks/useLoggedInStudent";
 import { RichTextEditor } from "@/components/question-bank/RichTextEditor";
 import { TestWindowClosed } from "./TestWindowClosed";
+import { useExamLock } from "@/hooks/useExamLock";
+import { reportExamViolation } from "@/api/student";
+import { ExamLockOverlay } from "./ExamLockOverlay";
+
 
 interface TestRunnerProps {
   // The route segment is named [testId] but the value is `assessmentId`.
@@ -882,6 +886,20 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [secondsLeft]);
 
+  // ─── Exam lock: fullscreen + tab-switch tracking ────────────────────────
+  const lock = useExamLock({
+    enabled: !!studentAssessmentId && !!paper && secondsLeft !== 0,
+    storageKey: `exam-violations-${studentAssessmentId}`,
+    onViolation: ({ type, count }) => {
+      if (studentAssessmentId === null) return;
+      reportExamViolation(studentAssessmentId, {
+        type,
+        count,
+        occurredAt: new Date().toISOString(),
+      });
+    },
+  });
+
   if (startMutation.isError) {
     const errorMessage =
       (startMutation.error as { message?: string })?.message ??
@@ -924,6 +942,13 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
 
   return (
     <div className="flex h-screen flex-col bg-[var(--color-bg-default)]">
+      {lock.away && (
+        <ExamLockOverlay
+          violations={lock.violations}
+          needsFullscreen={!lock.fullscreenOk}
+          onResume={lock.resume}
+        />
+      )}
       <header className="sticky top-0 z-50 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-default)] bg-[var(--color-bg-default)] px-4 shadow-sm md:px-6">
         <h1 className="truncate text-base font-semibold text-[var(--color-text-default)] md:text-xl">
           {paper?.data?.assessmentName}

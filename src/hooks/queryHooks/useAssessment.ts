@@ -250,13 +250,11 @@ export const useGrantRetake = (assessmentId: number) => {
   return useMutation({
     mutationFn: (payload: GrantRetakePayload) => grantRetake(payload),
     onSuccess: () => {
-      qc.invalidateQueries({
-        queryKey: assessmentKeys.results(assessmentId),
-      });
+      qc.invalidateQueries({ queryKey: assessmentKeys.results(assessmentId) });
+      qc.invalidateQueries({ queryKey: assessmentKeys.stats(assessmentId) });
       qc.invalidateQueries({
         queryKey: assessmentKeys.enrollment(assessmentId),
       });
-      qc.invalidateQueries({ queryKey: assessmentKeys.stats(assessmentId) });
     },
   });
 };

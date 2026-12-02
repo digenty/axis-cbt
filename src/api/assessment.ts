@@ -13,6 +13,7 @@ import type {
   GradeManuallyPayload,
   GrantRetakePayload,
   GrantRetakeResponse,
+  GrantRetakeResult,
   SectionResponse,
   SectionsResponse,
   TeacherStudentAttemptResponse,
@@ -309,13 +310,14 @@ export const grantRetake = async ({
   assessmentId,
   studentId,
   reason,
-}: GrantRetakePayload): Promise<GrantRetakeResponse> => {
+  endDateTime,
+}: GrantRetakePayload): Promise<GrantRetakeResult> => {
   try {
-    const { data } = await api.post(
+    const { data } = await api.post<GrantRetakeResponse>(
       `/api/cbt/assessments/${assessmentId}/students/${studentId}/retake`,
-      { reason },
+      { reason: reason || undefined, endDateTime },
     );
-    return data;
+    return data.data;
   } catch (error: unknown) {
     if (isAxiosError(error)) throw error.response?.data;
     throw error;
