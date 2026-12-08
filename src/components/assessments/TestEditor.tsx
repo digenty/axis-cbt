@@ -56,10 +56,12 @@ import {
 import {
   useDuplicateCbtQuestion,
   useGetQuestion,
-  useGetQuestions,
+  questionBankKeys,
   useGetTopics,
   useUpdateCbtQuestion,
 } from "@/hooks/queryHooks/useQuestionBank";
+import { getCbtQuestions } from "@/api/question";
+import { useQueries } from "@tanstack/react-query";
 import type { ApiAssessmentQuestion, ApiSection } from "@/types/question";
 import type { Question, QuestionType } from "@/types";
 import type { ApiTopic } from "@/types/question";
@@ -539,7 +541,6 @@ export const TestEditor = ({ params }: TestEditorProps) => {
     [settingsRes],
   );
   const { data: topicsRes } = useGetTopics({ classId, subjectId });
-  const { data: questionsRes } = useGetQuestions({ classId, subjectId });
 
   const assessment = assessmentRes?.data;
   const sections = useMemo(() => sectionsRes?.data ?? [], [sectionsRes]);
@@ -547,9 +548,25 @@ export const TestEditor = ({ params }: TestEditorProps) => {
     () => (topicsRes?.data ?? []).map(apiTopicToUI),
     [topicsRes],
   );
+
+  // Questions are fetched per topic (same as the question bank page): the
+  // unfiltered endpoint doesn't reliably return questions with their topicId.
+  const topicQuestionQueries = useQueries({
+    queries: (topicsRes?.data ?? []).map((t) => ({
+      queryKey: questionBankKeys.questionsList(classId, subjectId, t.id),
+      queryFn: () => getCbtQuestions({ classId, subjectId, topicId: t.id }),
+      staleTime: 1000 * 60 * 5,
+    })),
+  });
   const bankQuestions = useMemo<Question[]>(
-    () => (questionsRes ?? []).map(apiQuestionToUI),
-    [questionsRes],
+    () =>
+      (topicsRes?.data ?? []).flatMap((t, i) =>
+        (topicQuestionQueries[i]?.data ?? []).map((q) =>
+          apiQuestionToUI({ ...q, topicId: q.topicId ?? t.id }),
+        ),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [topicsRes, topicQuestionQueries.map((q) => q.dataUpdatedAt).join(",")],
   );
 
   const subjectName =
