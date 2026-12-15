@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { roomCodeKey } from "@/lib/room-code";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SubmitTestDialog } from "@/components/student/SubmitTestDialog";
 import {
@@ -193,6 +195,21 @@ const parseApiAnswer = (answer: StudentAttemptAnswer): AnswerState => {
     textAnswer: (parsed.answerText as string) ?? answer.answerText ?? "",
   };
 };
+
+// `savedAnswer` has the same shape as the `answerData` the app sends.
+const parseSavedAnswer = (
+  q: ApiStudentQuestion,
+  saved: unknown,
+): AnswerState => {
+  const answerData = typeof saved === "string" ? saved : JSON.stringify(saved);
+  return parseApiAnswer({
+    questionType: q.questionType,
+    answerData,
+  } as StudentAttemptAnswer);
+};
+
+const errorCodeOf = (error: unknown): string | undefined =>
+  (error as { errorCode?: string } | null | undefined)?.errorCode;
 
 const getOptions = (q: ApiStudentQuestion): ApiStudentOption[] => {
   const td = q.typeData as { options?: ApiStudentOption[] } | null | undefined;
@@ -678,18 +695,15 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
   const [studentAssessmentId, setStudentAssessmentId] = useState<number | null>(
     null,
   );
+  const [roomCodePrompt, setRoomCodePrompt] = useState(false);
+  const [roomCodeInput, setRoomCodeInput] = useState("");
   const startedRef = useRef(false);
+  const ipRef = useRef<string | undefined>(undefined);
 
-  useEffect(() => {
-    if (startedRef.current || studentAssessmentId !== null) return;
-    if (isUserLoading) return;
-
-    startedRef.current = true;
-
-    const browserInfo = navigator.userAgent;
-
-    const doStart = async () => {
-      let ipAddress: string | undefined;
+  // Calling start again for an attempt in progress returns the same attempt,
+  // so this is safe to run on every load (fresh start and resume alike).
+  const runStart = async (roomCode?: string) => {
+    if (ipRef.current === undefined) {
       try {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 3000);
@@ -698,27 +712,47 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
             signal: controller.signal,
           });
           const json = await res.json();
-          ipAddress = json.ip as string;
+          ipRef.current = json.ip as string;
         } finally {
           clearTimeout(timeout);
         }
       } catch {
         // non-critical — proceed without IP if fetch fails or times out
+        ipRef.current = "";
       }
+    }
 
-      startMutation.mutate(
-        { assessmentId, studentId, ipAddress, browserInfo },
-        {
-          onSuccess: (res) => {
-            setStudentAssessmentId(res?.data?.id);
-          },
-
-          onError: () => {},
+    startMutation.mutate(
+      {
+        assessmentId,
+        studentId,
+        roomCode,
+        ipAddress: ipRef.current || undefined,
+        browserInfo: navigator.userAgent,
+      },
+      {
+        onSuccess: (res) => {
+          sessionStorage.removeItem(roomCodeKey(assessmentId));
+          setRoomCodePrompt(false);
+          setStudentAssessmentId(res?.data?.id);
         },
-      );
-    };
+        onError: (error) => {
+          // Wrong/missing room code: keep the dialog open and ask again.
+          if (errorCodeOf(error) === "CBT_ROOM_CODE") {
+            sessionStorage.removeItem(roomCodeKey(assessmentId));
+            setRoomCodePrompt(true);
+          }
+        },
+      },
+    );
+  };
 
-    doStart();
+  useEffect(() => {
+    if (startedRef.current || studentAssessmentId !== null) return;
+    if (isUserLoading) return;
+
+    startedRef.current = true;
+    runStart(sessionStorage.getItem(roomCodeKey(assessmentId)) ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assessmentId, isUserLoading]);
 
@@ -748,13 +782,25 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
   // Server-persisted answers seeded on mount; local `answers` wins on conflict.
   const resolvedAnswers = useMemo<Record<number, AnswerState>>(() => {
     const hydrated: Record<number, AnswerState> = {};
+    // Resume: the paper returns what was saved for each question.
+    for (const section of paper?.data?.sections ?? []) {
+      for (const q of section.questions ?? []) {
+        if (q.savedAnswer != null) {
+          hydrated[q.assessmentQuestionId] = parseSavedAnswer(q, q.savedAnswer);
+        }
+      }
+    }
     for (const a of attemptAnswers?.data ?? []) {
       hydrated[a.assessmentQuestionId] = parseApiAnswer(a);
     }
     return { ...hydrated, ...answers };
-  }, [attemptAnswers, answers]);
+  }, [paper, attemptAnswers, answers]);
 
   const [activeSectionIdx, setActiveSectionIdx] = useState(0);
+  // Question picked from the navigator (highlighted + scrolled into view).
+  const [focusedQuestionId, setFocusedQuestionId] = useState<number | null>(
+    null,
+  );
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
 
@@ -823,13 +869,23 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
   const saveTimers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
   const pendingPayloads = useRef<Record<number, SubmitAnswerPayload>>({});
 
+  // CBT_TIME_UP: the server refuses answers after the deadline — stop saving.
+  const [timeUp, setTimeUp] = useState(false);
+  const timeUpRef = useRef(false);
+  const handleSaveError = (error: unknown) => {
+    if (errorCodeOf(error) === "CBT_TIME_UP") {
+      timeUpRef.current = true;
+      setTimeUp(true);
+    }
+  };
+
   const flushPending = (): SubmitAnswerPayload[] => {
     const payloads = Object.values(pendingPayloads.current);
     Object.values(saveTimers.current).forEach((t) => clearTimeout(t));
     saveTimers.current = {};
     pendingPayloads.current = {};
-    if (payloads.length > 0) {
-      submitAnswersBatchMutation.mutate(payloads);
+    if (payloads.length > 0 && !timeUpRef.current) {
+      submitAnswersBatchMutation.mutate(payloads, { onError: handleSaveError });
     }
     return payloads;
   };
@@ -837,7 +893,7 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
   const setAnswer = (q: ApiStudentQuestion, next: AnswerState) => {
     const aqId = q.assessmentQuestionId;
     setAnswers((prev) => ({ ...prev, [aqId]: next }));
-    if (studentAssessmentId === null) return;
+    if (studentAssessmentId === null || timeUpRef.current) return;
     const payload: SubmitAnswerPayload = {
       studentAssessmentId,
       assessmentQuestionId: aqId,
@@ -851,7 +907,8 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
       const latest = pendingPayloads.current[aqId];
       if (!latest) return;
       delete pendingPayloads.current[aqId];
-      submitAnswerMutation.mutate(latest);
+      if (timeUpRef.current) return;
+      submitAnswerMutation.mutate(latest, { onError: handleSaveError });
     }, 600);
   };
 
@@ -900,6 +957,63 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
     },
   });
 
+  if (roomCodePrompt) {
+    return (
+      <div className="flex h-screen items-center justify-center px-4">
+        <div className="w-full max-w-sm space-y-5">
+          <div>
+            <h2 className="text-lg font-semibold text-(--color-text-default)">
+              Enter room code
+            </h2>
+            <p className="mt-1 text-sm text-(--color-text-muted)">
+              {(startMutation.error as { message?: string } | null)?.message ??
+                "Enter the room code your invigilator wrote on the board."}
+            </p>
+          </div>
+          <Input
+            autoFocus
+            maxLength={5}
+            value={roomCodeInput}
+            onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
+            placeholder="Room code"
+            className="text-center text-lg tracking-widest uppercase"
+          />
+          <Button
+            className="w-full"
+            disabled={startMutation.isPending || !roomCodeInput.trim()}
+            onClick={() => runStart(roomCodeInput.trim())}
+          >
+            {startMutation.isPending && (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            )}
+            Continue
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (timeUp) {
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+        <h2 className="text-lg font-semibold text-(--color-text-default)">
+          Time is up — your answers have been submitted
+        </h2>
+        <Button
+          onClick={() =>
+            router.push(
+              studentAssessmentId
+                ? `/student/cbt/${studentAssessmentId}/result?assessmentId=${assessmentId}`
+                : "/student/cbt",
+            )
+          }
+        >
+          Continue
+        </Button>
+      </div>
+    );
+  }
+
   if (startMutation.isError) {
     const errorMessage =
       (startMutation.error as { message?: string })?.message ??
@@ -921,6 +1035,28 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
     );
   }
 
+  if (
+    paper.data?.attemptStatus === "COMPLETED" ||
+    paper.data?.attemptStatus === "PENDING"
+  ) {
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+        <h2 className="text-lg font-semibold text-(--color-text-default)">
+          You have already submitted this assessment
+        </h2>
+        <Button
+          onClick={() =>
+            router.push(
+              `/student/cbt/${studentAssessmentId}/result?assessmentId=${assessmentId}`,
+            )
+          }
+        >
+          View result
+        </Button>
+      </div>
+    );
+  }
+
   if (orderedQuestions.length === 0) {
     return (
       <div className="px-6 py-12">
@@ -936,6 +1072,23 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
   const activeSection = sections[activeSectionIdx];
   const minutes = Math.floor((secondsLeft ?? 0) / 60);
   const seconds = (secondsLeft ?? 0) % 60;
+  const focusedInActiveSection =
+    focusedQuestionId !== null &&
+    (activeSection?.questions ?? []).some(
+      (q) => q.assessmentQuestionId === focusedQuestionId,
+    );
+  const goToQuestion = (assessmentQuestionId: number, sectionId: number) => {
+    const sIdx = sections.findIndex((sec) => sec.sectionId === sectionId);
+    if (sIdx === -1) return;
+    setActiveSectionIdx(sIdx);
+    setFocusedQuestionId(assessmentQuestionId);
+    // Wait for the (possibly new) section to render before scrolling.
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`question-${assessmentQuestionId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
   const answeredCount = orderedQuestions.filter((oq) =>
     isAnswered(resolvedAnswers[oq.question.assessmentQuestionId]),
   ).length;
@@ -995,9 +1148,10 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
                       q.assessmentQuestionId,
                   );
                   if (idx === -1) return null;
-                  const isActive =
-                    orderedQuestions[idx]?.section.sectionId ===
-                    activeSection?.sectionId;
+                  const isActive = focusedInActiveSection
+                    ? q.assessmentQuestionId === focusedQuestionId
+                    : orderedQuestions[idx]?.section.sectionId ===
+                      activeSection?.sectionId;
                   const answered = isAnswered(
                     resolvedAnswers[q.assessmentQuestionId],
                   );
@@ -1005,14 +1159,12 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
                     <button
                       key={q.assessmentQuestionId}
                       type="button"
-                      onClick={() => {
-                        const sIdx = sections.findIndex(
-                          (sec) =>
-                            sec.sectionId ===
-                            orderedQuestions[idx]?.section.sectionId,
-                        );
-                        if (sIdx !== -1) setActiveSectionIdx(sIdx);
-                      }}
+                      onClick={() =>
+                        goToQuestion(
+                          q.assessmentQuestionId,
+                          orderedQuestions[idx].section.sectionId,
+                        )
+                      }
                       className={cn(
                         "flex h-7 w-7 items-center justify-center rounded-md text-xs font-medium",
                         isActive
@@ -1050,13 +1202,18 @@ export const TestRunner = ({ testId }: TestRunnerProps) => {
               const answer =
                 resolvedAnswers[q.assessmentQuestionId] ?? emptyAnswer();
               return (
-                <QuestionRow
+                <div
                   key={q.assessmentQuestionId}
-                  q={q}
-                  globalIdx={globalIdx}
-                  answer={answer}
-                  onAnswer={setAnswer}
-                />
+                  id={`question-${q.assessmentQuestionId}`}
+                  className="scroll-mt-4"
+                >
+                  <QuestionRow
+                    q={q}
+                    globalIdx={globalIdx}
+                    answer={answer}
+                    onAnswer={setAnswer}
+                  />
+                </div>
               );
             })}
 

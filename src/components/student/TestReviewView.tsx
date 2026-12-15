@@ -285,6 +285,16 @@ const ReviewQuestionCard = ({ q, globalIdx }: ReviewQuestionCardProps) => {
     studentOptionIds = (answerData.selectedOptionIds as number[]) ?? [];
   }
 
+  // Unanswered questions come back with an empty answer and 0 marks.
+  const hasText = ((answerData.answerText as string) ?? "").trim().length > 0;
+  const hasSubAnswers =
+    Object.keys((answerData.subAnswers ?? {}) as object).length > 0;
+  const unanswered =
+    !hasText &&
+    !hasSubAnswers &&
+    studentOptionIds.length === 0 &&
+    !(answerData.selectedOptionId != null);
+
   const correctOptionIds = getCorrectOptionIds(q.correctAnswer);
   const optionList = t === "TRUE_FALSE" ? TRUE_FALSE_OPTIONS : options;
 
@@ -306,6 +316,11 @@ const ReviewQuestionCard = ({ q, globalIdx }: ReviewQuestionCardProps) => {
           <span className="text-xs text-(--color-text-muted)">
             {q.maxMarks} mark{q.maxMarks === 1 ? "" : "s"}
           </span>
+          {unanswered && (
+            <span className="rounded-full bg-(--color-bg-state-soft) px-2 py-0.5 text-xs font-medium text-(--color-text-muted)">
+              Not answered
+            </span>
+          )}
         </div>
         {q.isCorrect !== null && (
           <div className="flex items-center gap-2">
@@ -367,7 +382,7 @@ const ReviewQuestionCard = ({ q, globalIdx }: ReviewQuestionCardProps) => {
                 Your answer
               </div>
               <div className="text-sm text-(--color-text-default) whitespace-pre-wrap">
-                {(answerData.answerText as string) || "—"}
+                {(answerData.answerText as string) || "Not answered"}
               </div>
             </div>
             {q.correctAnswer != null && (

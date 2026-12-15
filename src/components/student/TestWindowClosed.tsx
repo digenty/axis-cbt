@@ -5,6 +5,8 @@ import { StudentShell } from "@/components/student/StudentShell";
 import { useGetAssessmentPreview } from "@/hooks/queryHooks/useStudentCBT";
 import { format } from "date-fns";
 import { Calendar, Clock, FileText, Loader2, X } from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 interface AwaitingResultViewProps {
   assessmentId: number;
@@ -68,6 +70,9 @@ export const TestWindowClosed = ({
             <p className="mt-2 max-w-sm text-center text-sm text-(--color-text-muted)">
               {description}
             </p>
+            <Button asChild variant="outline" size="sm" className="mt-4">
+              <Link href="/student/cbt">Back to assessments</Link>
+            </Button>
           </div>
 
           {/* ─── Stats row ─── */}
