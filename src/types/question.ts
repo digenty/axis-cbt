@@ -532,6 +532,12 @@ export interface ApiAssessment {
   passingMarks: number;
   startDateTime: string;
   endDateTime: string;
+  /** Minutes after startDateTime a student may still begin; null = until endDateTime. */
+  lateEntryMinutes?: number | null;
+  /** Computed by the server: earlier of start + late entry and endDateTime. */
+  entryClosesAt?: string | null;
+  /** Current room code, or null. */
+  roomCode?: string | null;
   instructions: string;
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
@@ -592,6 +598,7 @@ export interface CreateAssessmentPayload {
   passingMarks: number;
   startDateTime: string;
   endDateTime: string;
+  lateEntryMinutes?: number | null;
   instructions: string;
   shuffleQuestions: boolean;
   shuffleOptions: boolean;

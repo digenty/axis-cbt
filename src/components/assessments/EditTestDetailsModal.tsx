@@ -58,6 +58,8 @@ interface EditTestDetailsModalProps {
 
 const NONE_SETTING_VALUE = "none";
 
+import { DurationAndLateEntry } from "@/components/assessments/DurationAndLateEntry";
+
 interface FormState {
   title: string;
   term: TermType;
@@ -68,6 +70,7 @@ interface FormState {
   startMinute: string;
   amPm: "AM" | "PM";
   duration: number;
+  lateEntryMinutes: number | null;
   studentResultAccess: boolean;
   instructions: string;
 }
@@ -84,6 +87,7 @@ function assessmentToForm(a: ApiAssessment): FormState {
     startMinute: split.startMinute,
     amPm: split.amPm,
     duration: a.durationMinutes,
+    lateEntryMinutes: a.lateEntryMinutes ?? null,
     studentResultAccess: a.showResultsImmediately ?? false,
     instructions: a.instructions ?? "",
   };
@@ -323,21 +327,16 @@ function FormBody({
         </div>
       </div>
 
-      {/* Duration */}
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium">
-          Duration{" "}
-          <span className="font-normal text-[var(--color-text-muted)]">
-            (minutes)
-          </span>
-        </Label>
-        <Input
-          type="number"
-          min={1}
-          value={form.duration}
-          onChange={(e) => set("duration", Number(e.target.value) || 0)}
-        />
-      </div>
+      {/* Duration + late entry */}
+      <DurationAndLateEntry
+        startHour={form.startHour}
+        startMinute={form.startMinute}
+        amPm={form.amPm}
+        duration={form.duration}
+        lateEntryMinutes={form.lateEntryMinutes}
+        onDurationChange={(v) => set("duration", v)}
+        onLateEntryChange={(v) => set("lateEntryMinutes", v)}
+      />
 
       {/* Instructions */}
       <div className="space-y-1.5">
@@ -459,7 +458,11 @@ export const EditTestDetailsModal = ({
       totalMarks: assessment.totalMarks,
       passingMarks: assessment.passingMarks,
       startDateTime,
-      endDateTime: addMinutes(startDateTime, form.duration),
+      endDateTime: addMinutes(
+        startDateTime,
+        (form.lateEntryMinutes ?? 0) + form.duration,
+      ),
+      lateEntryMinutes: form.lateEntryMinutes,
       instructions: form.instructions,
       shuffleQuestions: assessment.shuffleQuestions,
       shuffleOptions: assessment.shuffleOptions,

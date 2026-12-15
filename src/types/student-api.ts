@@ -1,7 +1,26 @@
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 
+export type OpenAssessmentKind = "START" | "RESUME" | "RETAKE";
+
+export interface ApiOpenAssessment {
+  assessmentId: number;
+  name: string;
+  subjectName: string;
+  startDateTime: string;
+  durationMinutes: number;
+  kind: OpenAssessmentKind;
+  studentAssessmentId: number | null;
+  roomCodeRequired: boolean;
+}
+
 export interface StudentLoginResponse {
-  data: { token: string; assessmentId: number };
+  data: {
+    token: string;
+    mustChangePasscode?: boolean;
+    // null when several papers are open: show `openAssessments` as a picker.
+    assessmentId: number | null;
+    openAssessments?: ApiOpenAssessment[] | null;
+  };
   message: string;
   status: string;
 }
@@ -165,6 +184,8 @@ export interface ApiStudentQuestion {
   marks: number;
   questionType: string;
   typeData: unknown;
+  // Same shape as the `answerData` the app sends; null when unanswered.
+  savedAnswer?: unknown;
 }
 
 export interface ApiStudentSection {
@@ -185,6 +206,7 @@ export interface ApiStudentPaper {
   instructions: string | null;
   timeRemainingSeconds: number | null;
   examEndTime: string | null;
+  attemptStatus?: AttemptStatus | null;
   sections: ApiStudentSection[];
 }
 
@@ -193,6 +215,7 @@ export interface ApiStudentPaper {
 export interface StartAssessmentPayload {
   assessmentId: number;
   studentId?: number;
+  roomCode?: string;
   ipAddress?: string;
   browserInfo?: string;
 }

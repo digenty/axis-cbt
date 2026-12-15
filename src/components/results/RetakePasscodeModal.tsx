@@ -16,8 +16,8 @@ interface RetakePasscodeModalProps {
   result: GrantRetakeResult | null;
 }
 
-// The passcode is only returned once by the backend, so it lives in this
-// component's props and is never persisted.
+// `result.passcode` is the student's term PIN (the same one they use for every
+// CBT paper this term), not a new per-assessment code.
 const Body = ({
   studentName,
   result,
@@ -40,8 +40,8 @@ const Body = ({
     <div className="space-y-4 p-4">
       <p className="text-sm text-[var(--color-text-default)]">
         Retake granted for <span className="font-semibold">{studentName}</span>
-        {result ? ` (attempt ${result.attemptNumber})` : ""}. Give them this new
-        passcode. It replaces their previous passcode, which no longer works.
+        {result ? ` (attempt ${result.attemptNumber})` : ""}. They sign in with
+        their PIN, the same one they use for every CBT paper this term.
       </p>
 
       <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-bg-card-subtle)] px-4 py-3">
@@ -62,7 +62,6 @@ const Body = ({
         {result?.availableUntil
           ? `Available until ${result.availableUntil.replace("T", " ").slice(0, 16)} (Lagos time).`
           : "No deadline set."}{" "}
-        This passcode is shown only once here.
       </p>
 
       <div className="flex justify-end">
@@ -83,14 +82,14 @@ export const RetakePasscodeModal = ({
 
   if (isMobile) {
     return (
-      <MobileDrawer open={open} setIsOpen={setOpen} title="New passcode">
+      <MobileDrawer open={open} setIsOpen={setOpen} title="Student's PIN">
         {open && <Body setOpen={setOpen} {...rest} />}
       </MobileDrawer>
     );
   }
 
   return (
-    <Modal open={open} setOpen={setOpen} title="New passcode" showFooter={false}>
+    <Modal open={open} setOpen={setOpen} title="Student's PIN" showFooter={false}>
       {open && <Body setOpen={setOpen} {...rest} />}
     </Modal>
   );

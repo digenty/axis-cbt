@@ -41,6 +41,8 @@ import {
   uiTestTypeToApi,
 } from "@/types/assessment.mapper";
 
+import { DurationAndLateEntry } from "@/components/assessments/DurationAndLateEntry";
+
 interface CreateTestModalProps {
   open: boolean;
   setOpen: (v: boolean) => void;
@@ -64,6 +66,8 @@ const defaultForm = {
   startMinute: "00",
   amPm: "AM" as "AM" | "PM",
   duration: 60,
+  lateEntryMinutes: null as number | null,
+  shuffleQuestions: true,
   studentResultAccess: false,
 };
 
@@ -315,20 +319,36 @@ function FormBody({
         </div>
       </div>
 
-      {/* Duration */}
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium">
-          Duration{" "}
-          <span className="font-normal text-[var(--color-text-muted)]">
-            (minutes)
-          </span>
-        </Label>
-        <Input
-          type="number"
-          min={1}
-          value={form.duration}
-          onChange={(e) => set("duration", Number(e.target.value) || 0)}
+      {/* Duration + late entry */}
+      <DurationAndLateEntry
+        startHour={form.startHour}
+        startMinute={form.startMinute}
+        amPm={form.amPm}
+        duration={form.duration}
+        lateEntryMinutes={form.lateEntryMinutes}
+        onDurationChange={(v) => set("duration", v)}
+        onLateEntryChange={(v) => set("lateEntryMinutes", v)}
+      />
+
+      {/* Shuffle questions */}
+      <div className="flex items-start gap-3 border-t border-[var(--color-border-default)] pt-4">
+        <Switch
+          id={`${idPrefix}-shuffle-questions`}
+          checked={form.shuffleQuestions}
+          onCheckedChange={(v) => set("shuffleQuestions", v)}
+          className="mt-0.5 shrink-0"
         />
+        <div>
+          <label
+            htmlFor={`${idPrefix}-shuffle-questions`}
+            className="cursor-pointer text-sm font-medium text-[var(--color-text-default)]"
+          >
+            Shuffle questions
+          </label>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Each student gets their own question order within each section.
+          </p>
+        </div>
       </div>
 
       {/* Student result access */}
@@ -414,7 +434,12 @@ export const CreateTestModal = ({
       startMinute: form.startMinute,
       amPm: form.amPm,
     });
-    const endDateTime = addMinutes(startDateTime, form.duration);
+    // Late starters still get the full duration, so the paper closes after
+    // the entry window plus one full duration.
+    const endDateTime = addMinutes(
+      startDateTime,
+      (form.lateEntryMinutes ?? 0) + form.duration,
+    );
 
     const payload: CreateAssessmentPayload = {
       name: form.title.trim() || "Untitled Test",
@@ -429,8 +454,9 @@ export const CreateTestModal = ({
       passingMarks: 0,
       startDateTime,
       endDateTime,
+      lateEntryMinutes: form.lateEntryMinutes,
       instructions: "",
-      shuffleQuestions: false,
+      shuffleQuestions: form.shuffleQuestions,
       shuffleOptions: false,
       showResultsImmediately: form.studentResultAccess,
       allowReview: form.studentResultAccess,

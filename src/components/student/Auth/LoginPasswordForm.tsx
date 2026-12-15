@@ -14,12 +14,18 @@ import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "@/components/common/Toast";
 import { LegalModal } from "./LegalModal";
+import { OpenAssessmentPicker } from "./OpenAssessmentPicker";
+import type { ApiOpenAssessment } from "@/types/student-api";
 import { PRIVACY_POLICY, TERMS_AND_CONDITIONS } from "./legal";
 
 export const LoginPasswordForm = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const { mutate, isPending } = useStudentLogin();
+  const [picker, setPicker] = useState<{
+    token: string;
+    items: ApiOpenAssessment[];
+  } | null>(null);
 
   const [legalModal, setLegalModal] = useState<{
     open: boolean;
@@ -42,6 +48,13 @@ export const LoginPasswordForm = () => {
           onSuccess: async (data) => {
             const token = data?.data?.token;
             const assessmentId = data?.data?.assessmentId;
+            const openAssessments = data?.data?.openAssessments ?? [];
+            // Several papers open: let the student pick one before the session
+            // is created.
+            if (!assessmentId && openAssessments.length > 0) {
+              setPicker({ token, items: openAssessments });
+              return;
+            }
             const redirectTo = assessmentId
               ? `/student/cbt/${assessmentId}`
               : "/student/cbt";
@@ -64,6 +77,10 @@ export const LoginPasswordForm = () => {
   });
 
   const toggleShowPassword = () => setShowPassword((prev) => !prev);
+
+  if (picker) {
+    return <OpenAssessmentPicker token={picker.token} items={picker.items} />;
+  }
 
   return (
     <form
@@ -106,7 +123,7 @@ export const LoginPasswordForm = () => {
           htmlFor="passcode"
           className="text-text-default text-sm font-medium"
         >
-          Passcode
+          PIN
         </Label>
 
         <div
@@ -124,7 +141,7 @@ export const LoginPasswordForm = () => {
             onBlur={formik.handleBlur}
             value={formik.values.passcode}
             type={showPassword ? "text" : "password"}
-            placeholder="Enter Passcode"
+            placeholder="Enter your PIN"
             className="text-text-muted flex-1 rounded-l-lg rounded-r-none border-none text-sm font-light shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
           />
           {showPassword ? (

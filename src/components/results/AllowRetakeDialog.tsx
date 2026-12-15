@@ -81,7 +81,7 @@ const Body = ({
   return (
     <div className="space-y-4 p-4">
       <p className="text-sm text-[var(--color-text-muted)]">
-        {student?.studentName} will get a new attempt and a new passcode. Their
+        {student?.studentName} will get a new attempt and sign in with their PIN. Their
         earlier attempt stays on record.
       </p>
 
